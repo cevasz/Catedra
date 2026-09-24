@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/time/minutes_of_day.dart';
+import '../../../core/db/daos/tasks_dao.dart';
 import '../../../domain/attendance/absence_state.g.dart';
+import '../../../domain/attendance/attendance.dart';
 import '../../../l10n/strings.g.dart';
 import '../../subjects/application/subjects_providers.dart';
+import '../../tasks/application/tasks_providers.dart';
 import '../../today/application/today_providers.dart';
 import '../../today/presentation/widgets/day_timeline.dart';
 import '../mascot_view.dart';
@@ -41,28 +44,71 @@ final mascotTipsProvider = Provider<List<MascotTip>>((ref) {
   final day = today.difference(DateTime(today.year)).inDays;
   String v(List<String> options, [int salt = 0]) => options[(day + salt) % options.length];
 
+  // Las clases de hoy que siguen en pie, por hora de inicio. Una cancelada
+  // no abre el lunes ni cierra el viernes.
+  final standing = [
+    ...?state?.classes.where((c) => c.status != SessionStatus.canceladaProfe),
+  ]..sort((a, b) => a.session.horaInicio.compareTo(b.session.horaInicio));
+
+  // 0. De madrugada, antes que nada: la hora que es y a qué hora empiezas.
+  if (state != null && state.now.hour < kLateNightHour) {
+    final hora = MinutesOfDay.of(state.now.hour, state.now.minute).hhmm;
+    final first = standing.firstOrNull;
+    tips.add(MascotTip(
+      first == null
+          ? v(SMascotVoice.lateNightFreeVariants(hora: hora))
+          : v(SMascotVoice.lateNightVariants(
+              hora: hora,
+              clase: first.subject.nombre,
+              primera: MinutesOfDay(first.session.horaInicio).hhmm,
+            )),
+      MascotPose.dormido,
+    ));
+  }
+
   // 1. Lo que viene hoy.
   final next = state?.next;
   final plan = state?.plan;
+  final isFriday = today.weekday == DateTime.friday;
   if (next != null && plan != null && !plan.isUrgent) {
     final clase = next.subject.nombre;
     final hora = MinutesOfDay(next.session.horaInicio).hhmm;
+    final salida = plan.leaveAt.hhmm;
     if (plan.minutesUntilLeave <= 15) {
       tips.add(MascotTip(
         v(SMascotVoice.leaveSoonVariants(n: plan.minutesUntilLeave, clase: clase)),
         MascotPose.examinando,
       ));
+    } else if (today.weekday == DateTime.monday && standing.firstOrNull?.instance.id == next.instance.id) {
+      // La primera clase del lunes abre la semana. El salón está en la card
+      // de abajo; aquí manda el día.
+      tips.add(MascotTip(v(SMascotVoice.mondayVariants(clase: clase, hora: hora, salida: salida)), MascotPose.reposo));
+    } else if (isFriday && standing.lastOrNull?.instance.id == next.instance.id) {
+      tips.add(MascotTip(
+        v(SMascotVoice.fridayLastVariants(clase: clase, hora: hora, salida: salida)),
+        MascotPose.satisfecho,
+      ));
     } else {
       final salon = next.room?.codigo;
       tips.add(MascotTip(
         salon == null
-            ? v(SMascotVoice.nextClassNoRoomVariants(clase: clase, hora: hora, salida: plan.leaveAt.hhmm))
-            : v(SMascotVoice.nextClassVariants(clase: clase, hora: hora, salon: salon, salida: plan.leaveAt.hhmm)),
+            ? v(SMascotVoice.nextClassNoRoomVariants(clase: clase, hora: hora, salida: salida))
+            : v(SMascotVoice.nextClassVariants(clase: clase, hora: hora, salon: salon, salida: salida)),
         MascotPose.reposo,
       ));
     }
   } else if (state != null && state.isDone) {
-    tips.add(MascotTip(v(SMascotVoice.allDoneVariants), MascotPose.satisfecho));
+    tips.add(MascotTip(
+      v(isFriday ? SMascotVoice.fridayDoneVariants : SMascotVoice.allDoneVariants),
+      MascotPose.satisfecho,
+    ));
+  } else if (state != null && state.isEmpty) {
+    // Hoy no hay clases: es un dato, y va antes que las faltas.
+    final weekend = today.weekday == DateTime.saturday || today.weekday == DateTime.sunday;
+    tips.add(MascotTip(
+      v(weekend ? SMascotVoice.weekendVariants : SMascotVoice.dayOffVariants),
+      MascotPose.dormido,
+    ));
   }
 
   final live = cards.where((c) => !c.subject.cancelada && !c.subject.archivada).toList();
@@ -98,6 +144,27 @@ final mascotTipsProvider = Provider<List<MascotTip>>((ref) {
                 e.id,
               ),
         MascotPose.examinando,
+      ));
+    }
+  }
+
+  // 3b. Tareas propias que vencen hoy o mañana. Las evaluaciones ya salieron
+  // arriba; las tareas sin fecha no tienen «cuándo» que decir.
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
+  for (final p in ref.watch(pendingProvider).valueOrNull ?? const <PendingItem>[]) {
+    final task = p.task;
+    final f = task?.fecha;
+    if (task == null || f == null) continue;
+    final due = DateTime(f.year, f.month, f.day);
+    if (due == today) {
+      tips.add(MascotTip(
+        v(SMascotVoice.taskDueTodayVariants(tarea: task.titulo, clase: p.subject.nombre), task.id),
+        MascotPose.examinando,
+      ));
+    } else if (due == tomorrow) {
+      tips.add(MascotTip(
+        v(SMascotVoice.taskDueTomorrowVariants(tarea: task.titulo, clase: p.subject.nombre), task.id),
+        MascotPose.reposo,
       ));
     }
   }
@@ -144,16 +211,25 @@ final mascotTipsProvider = Provider<List<MascotTip>>((ref) {
 });
 
 /// Qué ocurrencia viene a cuento ahora. Cada una remite a la vida de
-/// Diógenes, y el contexto decide cuál: el rollo si hay una evaluación cerca,
-/// el reloj de arena si la próxima clase está a menos de media hora, la
-/// tinaja o el sol si hoy no hay clases. Si nada aprieta, el cuenco o el gallo
-/// de Platón, alternando por día.
+/// Diógenes, y el contexto decide cuál: de madrugada, a la tinaja; el rollo si
+/// hay una evaluación cerca o una tarea que vence hoy; el reloj de arena si
+/// la próxima clase está a menos de media hora; la tinaja o el sol si hoy no
+/// hay clases. Si nada aprieta, el cuenco o el gallo de Platón, alternando
+/// por día.
 final mascotAnticProvider = Provider<MascotAntic>((ref) {
   final today = ref.watch(todayProvider);
   final state = ref.watch(todayStateProvider).valueOrNull;
   final cards = ref.watch(subjectsOverviewProvider).valueOrNull ?? const <SubjectCard>[];
 
+  if (state != null && state.now.hour < kLateNightHour) return MascotAntic.jar;
+
   final horizon = today.add(const Duration(days: kTipLookaheadDays));
+  final pending = ref.watch(pendingProvider).valueOrNull ?? const <PendingItem>[];
+  final taskToday = pending.any((p) {
+    final f = p.task?.fecha;
+    return f != null && DateTime(f.year, f.month, f.day) == today;
+  });
+  if (taskToday) return MascotAntic.scroll;
   final examSoon = cards.any(
     (c) => c.evaluations.any((e) {
       final f = e.fecha;
@@ -177,3 +253,7 @@ final mascotAnticProvider = Provider<MascotAntic>((ref) {
 /// Minutos hasta la salida por debajo de los cuales el reloj de arena viene
 /// a cuento.
 const int kAnticClassSoonMinutes = 30;
+
+/// Antes de esta hora es madrugada: Erizógenes dice la hora y te manda a
+/// dormir, con la primera clase del día si la hay.
+const int kLateNightHour = 5;

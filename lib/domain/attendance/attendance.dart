@@ -101,4 +101,19 @@ abstract final class AttendanceCounter {
       previous != next &&
       next == AbsenceState.risk &&
       previous.index < AbsenceState.risk.index;
+
+  /// Clases seguidas a las que fuiste, de la más reciente hacia atrás.
+  ///
+  /// Una cancelada por el profe o una justificada no cortan la racha ni la
+  /// alargan: no fueron decisión tuya. Una falta, una posible falta o una
+  /// clase sin marcar sí la cortan; contar lo que no se sabe sería inventar.
+  static int streak(Iterable<SessionStatus> newestFirst) {
+    var n = 0;
+    for (final s in newestFirst) {
+      if (s == SessionStatus.canceladaProfe || s == SessionStatus.justificada) continue;
+      if (s != SessionStatus.asistio) break;
+      n++;
+    }
+    return n;
+  }
 }

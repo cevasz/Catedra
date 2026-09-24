@@ -86,6 +86,18 @@ class TasksDao extends DatabaseAccessor<CatedraDatabase> with _$TasksDaoMixin {
 
   Future<void> deleteTask(int id) => (delete(tasks)..where((t) => t.id.equals(id))).go();
 
+  /// Si queda alguna tarea sin hacer en una materia viva. Es lo que decide si
+  /// tachar una tarea vació la lista.
+  Future<bool> hasOpenTasks() async {
+    final row = await (select(tasks).join([innerJoin(subjects, subjects.id.equalsExp(tasks.subjectId))])
+          ..where(tasks.hecha.equals(false) &
+              subjects.cancelada.equals(false) &
+              subjects.archivada.equals(false))
+          ..limit(1))
+        .getSingleOrNull();
+    return row != null;
+  }
+
   /// Para deshacer un borrado: vuelve a meter la fila tal como estaba.
   Future<void> restoreTask(Task task) => into(tasks).insert(task, mode: InsertMode.insertOrReplace);
 }

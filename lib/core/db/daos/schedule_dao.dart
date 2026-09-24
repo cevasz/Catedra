@@ -203,6 +203,31 @@ class ScheduleDao extends DatabaseAccessor<CatedraDatabase> with _$ScheduleDaoMi
     return row?.estado;
   }
 
+  /// Cuántas clases seguidas de la misma materia llevas yendo, contando hacia
+  /// atrás desde [instanceId] (incluida). La regla está en
+  /// [AttendanceCounter.streak]; aquí solo se ordena el historial. Las clases
+  /// posteriores a esa no cuentan: marcar una clase vieja no mira el futuro.
+  Future<int> attendanceStreak(int instanceId) async {
+    final marked = await (select(sessionInstances)..where((t) => t.id.equals(instanceId))).getSingleOrNull();
+    if (marked == null) return 0;
+    final session = await (select(classSessions)..where((t) => t.id.equals(marked.sessionId))).getSingleOrNull();
+    if (session == null) return 0;
+    final rows = await (select(sessionInstances).join([
+      innerJoin(classSessions, classSessions.id.equalsExp(sessionInstances.sessionId)),
+    ])
+          ..where(classSessions.subjectId.equals(session.subjectId) &
+              sessionInstances.fecha.isSmallerOrEqualValue(marked.fecha))
+          ..orderBy([
+            OrderingTerm.desc(sessionInstances.fecha),
+            OrderingTerm.desc(classSessions.horaInicio),
+          ]))
+        .get();
+    final history = [for (final r in rows) r.readTable(sessionInstances)];
+    final from = history.indexWhere((i) => i.id == instanceId);
+    if (from < 0) return 0;
+    return AttendanceCounter.streak(history.skip(from).map((i) => i.estado));
+  }
+
   /// Deshacer devuelve la sesión a pendiente y borra la marca de tiempo.
   Future<void> clearStatus(int instanceId) {
     return (update(sessionInstances)..where((t) => t.id.equals(instanceId))).write(

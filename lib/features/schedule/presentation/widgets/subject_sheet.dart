@@ -141,7 +141,12 @@ class SubjectSheet extends ConsumerWidget {
           : 'marcarAsistencia',
     ));
     await ref.read(scheduleDaoProvider).setStatus(item.instance.id, status);
-    ref.read(mascotCornerProvider.notifier).react(reactionForStatus(status));
+    unawaited(reactToStatus(
+      corner: ref.read(mascotCornerProvider.notifier),
+      dao: ref.read(scheduleDaoProvider),
+      instanceId: item.instance.id,
+      status: status,
+    ));
     if (context.mounted) Navigator.of(context).pop();
   }
 

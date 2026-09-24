@@ -92,4 +92,36 @@ void main() {
       );
     });
   });
+
+  group('racha de asistencia', () {
+    test('cuenta las asistencias seguidas desde la más reciente', () {
+      expect(
+        AttendanceCounter.streak([
+          SessionStatus.asistio,
+          SessionStatus.asistio,
+          SessionStatus.falto,
+          SessionStatus.asistio,
+        ]),
+        2,
+      );
+    });
+
+    test('canceladas y justificadas ni cortan ni suman', () {
+      expect(
+        AttendanceCounter.streak([
+          SessionStatus.asistio,
+          SessionStatus.canceladaProfe,
+          SessionStatus.justificada,
+          SessionStatus.asistio,
+        ]),
+        2,
+      );
+    });
+
+    test('una clase sin marcar o una posible falta cortan: no se inventa', () {
+      expect(AttendanceCounter.streak([SessionStatus.asistio, SessionStatus.pendiente, SessionStatus.asistio]), 1);
+      expect(AttendanceCounter.streak([SessionStatus.posibleFalta, SessionStatus.asistio]), 0);
+      expect(AttendanceCounter.streak(const []), 0);
+    });
+  });
 }

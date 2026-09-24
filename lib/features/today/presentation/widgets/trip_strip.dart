@@ -12,6 +12,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../theme/haptics.dart';
 import '../../../../theme/tokens.g.dart';
 import '../../../../theme/transitions.dart';
+import '../../../mascot/application/mascot_voice.dart';
 import '../../../travel/application/travel_providers.dart';
 
 /// «En camino desde las 7:32 · Llegué». Aparece tras «Ya voy» saliendo de
@@ -89,9 +90,13 @@ class _Strip extends ConsumerWidget {
   Future<void> _arrive(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     unawaited(Haptics.fire('marcarAsistencia'));
+    final corner = ref.read(mascotCornerProvider.notifier);
     final minutes = await ref.read(tripsDaoProvider).arrive(DateTime.now());
     messenger?.showSnackBar(SnackBar(
       content: Text(minutes == null ? STrip.notSaved : STrip.saved(dur: TimeSpans.minutes(minutes))),
     ));
+    if (minutes != null && corner.mounted) {
+      corner.react(MascotReaction.arrived, dur: TimeSpans.minutes(minutes));
+    }
   }
 }

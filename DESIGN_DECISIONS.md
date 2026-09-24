@@ -1106,6 +1106,40 @@ normal se actualicen».
 - versionCode = 1000 + número de commits: crece solo y el script exige que
   no haya cambios sin commit en la app.
 
+## 53. Más voz para Erizógenes: repertorio ×3.5 y reacciones con dato
+
+**Pedido del usuario (2026-09-24):** «crea un repertorio de frases mucho más
+largo», y más animaciones.
+
+- **Repertorio:** `copy.mascotVoice` pasa de 106 a 377 frases (más 7 títulos
+  de error de carga). Ninguna lista que se ve a menudo baja de 6 variantes;
+  las sentencias son 34. El test lo exige, junto con: sin «¡»/«!», huecos
+  siempre llenos, sin variantes repetidas y cada lista declarada en
+  `$gapFill`. Se arreglaron tres frases que mentían o gritaban: «¡He aquí el
+  hombre de Platón!» (admiración), «Sábado.» que salía también en domingo y
+  «Mañana hay clase» en el widget, que no lo sabía.
+- **La voz** (`$attitude`) suma referencias correctas de Diógenes Laercio:
+  las lentejas (a quien adulaba al rey), el cuenco, Antístenes y su palo, el
+  mercado de esclavos («vende a este, que necesita un amo»), las estatuas a
+  las que pedía limosna, el destierro de Sinope, las alfombras de Platón,
+  «bípedo implume» y las «uñas anchas», el perro. Con humor colombiano
+  sutil (bus, tinto, parqueadero, fotocopias, monitor, trancón).
+- **Consejos nuevos, todos con datos reales:** madrugada (antes de las 5:
+  la hora que es y la primera clase del día, o que no hay), primera clase del
+  lunes, última clase del viernes y viernes terminado, día sin clases entre
+  semana (antes solo existía el fin de semana, y solo sin materias), tareas
+  propias que vencen hoy o mañana. El lunes y el viernes no nombran el
+  salón: está en la card de abajo.
+- **Reacciones nuevas en la esquina:** racha de asistencia (cada 5 clases
+  seguidas de la misma materia; canceladas y justificadas no cortan, una sin
+  marcar sí), nota alta (≥ 4,5, la dice), nota baja (< 3,0, sin cifra ni
+  gesto: no se festeja ni se lamenta con el cuerpo), primera nota del
+  semestre, lista de tareas vaciada (celebra: es terminar la última tarea),
+  llegada con el trayecto medido y copia de seguridad guardada. La baja
+  manda sobre la primera: no se festeja una primera nota que no alcanza.
+- **Ocurrencias:** de madrugada, la tinaja; con una tarea para hoy, el
+  rollo. No hay dibujos nuevos: las ocurrencias y gestos son los del §40–§41.
+
 ## Lo que sigue sin especificación visual
 
 Único hueco abierto de los nueve detectados; el de las pantallas de captura

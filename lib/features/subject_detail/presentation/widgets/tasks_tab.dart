@@ -132,8 +132,13 @@ class _TaskRow extends ConsumerWidget {
   Future<void> _toggle(WidgetRef ref) async {
     final done = !task.hecha;
     if (done) Haptics.fire('marcarAsistencia');
-    await ref.read(tasksDaoProvider).setDone(task.id, done: done);
-    if (done) ref.read(mascotCornerProvider.notifier).react(MascotReaction.taskDone);
+    final dao = ref.read(tasksDaoProvider);
+    final corner = ref.read(mascotCornerProvider.notifier);
+    await dao.setDone(task.id, done: done);
+    if (!done) return;
+    // Tachar la última abierta vacía la lista, y eso se dice aparte.
+    final open = await dao.hasOpenTasks();
+    if (corner.mounted) corner.react(open ? MascotReaction.taskDone : MascotReaction.allTasksDone);
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
