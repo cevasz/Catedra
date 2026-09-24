@@ -149,7 +149,12 @@ class AttendanceTab extends ConsumerWidget {
           : 'marcarAsistencia',
     );
     await dao.setStatus(instance.id, status);
-    ref.read(mascotCornerProvider.notifier).react(reactionForStatus(status));
+    await reactToStatus(
+      corner: ref.read(mascotCornerProvider.notifier),
+      dao: dao,
+      instanceId: instance.id,
+      status: status,
+    );
   }
 }
 

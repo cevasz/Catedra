@@ -725,6 +725,7 @@ class _BackupCardState extends ConsumerState<_BackupCard> {
     messenger.showSnackBar(SnackBar(
       content: Text(result == ExportResult.saved ? SBackup.exported : SBackup.exportFailed),
     ));
+    if (result == ExportResult.saved) ref.read(mascotCornerProvider.notifier).react(MascotReaction.backup);
   }
 
   Future<void> _restore() async {

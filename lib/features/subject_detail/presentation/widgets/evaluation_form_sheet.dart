@@ -9,6 +9,7 @@ import '../../../../theme/app_theme.dart';
 import '../../../../theme/haptics.dart';
 import '../../../../theme/tokens.g.dart';
 import '../../../mascot/application/mascot_voice.dart';
+import '../../../subjects/application/subjects_providers.dart';
 
 /// Alta y edición de una evaluación.
 ///
@@ -74,16 +75,26 @@ class _EvaluationFormState extends ConsumerState<_EvaluationForm> {
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final nota = _nota.text.trim().isEmpty ? null : _parse(_nota.text);
+    // Se mira antes de guardar: después, la nota nueva ya estaría en la lista.
+    // Si las materias aún no cargaron, no se afirma que sea la primera.
+    final cards = ref.read(subjectsOverviewProvider).valueOrNull;
+    final first = nota != null &&
+        widget.existing?.score == null &&
+        cards != null &&
+        !cards.any((c) => c.evaluations.any((e) => e.nota != null));
+
     await ref.read(subjectsDaoProvider).saveEvaluation(
           id: widget.existing == null ? null : int.parse(widget.existing!.id),
           subjectId: widget.subjectId,
           nombre: _nombre.text.trim(),
           porcentaje: _parse(_porcentaje.text)! / 100,
-          nota: _nota.text.trim().isEmpty ? null : _parse(_nota.text),
+          nota: nota,
         );
     ref.read(mascotCornerProvider.notifier).react(
-      _nota.text.trim().isEmpty ? MascotReaction.saved : MascotReaction.grade,
-    );
+          reactionForGrade(nota, first: first),
+          nota: nota == null ? '' : Numbers.grade(nota),
+        );
     if (mounted) Navigator.of(context).pop();
   }
 
