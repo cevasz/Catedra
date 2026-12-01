@@ -97,6 +97,12 @@
   details p { margin: 8px 0 0; color: var(--ink-2); }
   footer { margin-top: 40px; color: var(--ink-3); font-size: 14px; }
   footer a { color: var(--ink-2); }
+
+.product-tour{display:grid;grid-template-columns:1fr minmax(140px,.7fr);gap:22px;margin:24px 0;padding:24px;border:1px solid #bc997c;border-radius:18px;background:#fff4e7;color:#3a2c24}
+.product-tour h2{font-size:clamp(1.5rem,4vw,2.2rem);margin:0 0 10px}.product-tour p{line-height:1.55}.product-tour h3{margin:12px 0 6px}
+.product-tour figure{margin:0;display:grid;place-items:center}.product-tour img{height:auto;width:min(100%,190px);border:4px solid #49352a;border-radius:16px}
+.tour-controls{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.tour-controls button{color:#422d23;background:#fff;border:1px solid #956950;border-radius:7px;font:inherit;padding:7px 10px;min-height:44px;cursor:pointer}.tour-controls button[aria-pressed=true]{background:#854321;color:#fff}.tour-controls button:focus-visible{outline:3px solid #834226;outline-offset:3px}
+@media(max-width:560px){.product-tour{grid-template-columns:1fr;padding:17px}}
 </style>
 </head>
 <body>
@@ -121,6 +127,7 @@
         Descargar Cátedra
       </a>
       <p class="small"><span class="meta" data-version>última versión</span> · ¿El teléfono es viejo y no instala? <a href="https://github.com/cevasz/Catedra/releases/latest/download/catedra-universal.apk">Versión universal</a></p>
+      <p class="small"><a href="#guia-catedra">Ver guía con capturas</a></p>
       <div class="qr"><div class="code" data-qr="https://github.com/cevasz/Catedra/releases/latest/download/catedra.apk"></div><p class="small">¿Estás en el computador? Escanea con la cámara del teléfono.</p></div>
     </article>
 
@@ -153,6 +160,24 @@
       </div>
     </article>
   </div>
+
+
+  <section class="product-tour" aria-labelledby="product-tour-title" id="guia-catedra">
+    <div class="tour-copy">
+      <h2 id="product-tour-title">Así se usa Cátedra</h2>
+      <p>Recorre el horario semanal, el inicio y el detalle de una materia.</p>
+      <div class="tour-controls" role="group" aria-label="Pantallas de Cátedra">
+        <button type="button" aria-pressed="true" data-tour="0">Semana</button>
+        <button type="button" aria-pressed="false" data-tour="1">Hoy</button>
+        <button type="button" aria-pressed="false" data-tour="2">Materia</button>
+      </div>
+      <div aria-live="polite">
+        <h3 id="tour-step">Importa el horario en PDF</h3>
+        <p id="tour-text">Selecciona el PDF de la universidad, revisa la importación y abre Semana para ver las materias organizadas por día.</p>
+      </div>
+    </div>
+    <figure><img id="tour-shot" src="guia/catedra-claro-semana.webp" alt="Horario de la semana en Cátedra" width="540" height="1170" loading="lazy"></figure>
+  </section>
 
   <section class="steps">
     <h3>Instalarla, en cuatro toques</h3>
@@ -227,5 +252,26 @@
       .catch(function () {});
   });
 </script>
+
+<script>
+(() => {
+  const screens = [
+    ['Importa el horario en PDF','Selecciona el PDF de la universidad, revisa la importación y abre Semana para ver las materias organizadas por día.','semana','Horario de la semana en Cátedra'],
+    ['Consulta tus clases del día','Abre Hoy para consultar lo que sigue y ver cuánto falta para salir.','hoy','Clases de hoy en Cátedra'],
+    ['Revisa el detalle de una materia','Toca una materia para consultar sus horarios y las herramientas de seguimiento académico.','detalle','Detalle de una materia en Cátedra']
+  ];
+  const controls = [...document.querySelectorAll('[data-tour]')];
+  const shot = document.getElementById('tour-shot');
+  for (const control of controls) control.addEventListener('click', () => {
+    const [title, text, screen, alt] = screens[Number(control.dataset.tour)];
+    document.getElementById('tour-step').textContent = title;
+    document.getElementById('tour-text').textContent = text;
+    shot.src = 'guia/catedra-claro-' + screen + '.webp';
+    shot.alt = alt;
+    for (const button of controls) button.setAttribute('aria-pressed', String(button === control));
+  });
+})();
+</script>
+
 </body>
 </html>
