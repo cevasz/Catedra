@@ -77,6 +77,23 @@ END:VEVENT'''));
     expect(classes.single.doubts, contains(ParseDoubt.missingDays));
   });
 
+  test('con horas en UTC, los días de BYDAY siguen a la hora local', () {
+    final start = DateTime.utc(2026, 9, 8, 1);
+    final classes = IcsScheduleParser.parse(_cal('''
+BEGIN:VEVENT
+SUMMARY:Seminario
+DTSTART:20260908T010000Z
+DTEND:20260908T023000Z
+RRULE:FREQ=WEEKLY;BYDAY=TU,SU
+END:VEVENT'''));
+    // Domingo y martes en UTC; en Bogotá (UTC-5), sábado y lunes.
+    final shift = start.toLocal().weekday - DateTime.tuesday;
+    expect(
+      classes.single.sessions.map((s) => s.diaSemana).toSet(),
+      {(DateTime.tuesday - 1 + shift) % 7 + 1, (DateTime.sunday - 1 + shift) % 7 + 1},
+    );
+  });
+
   test('eventos de todo el día no son clases', () {
     expect(
       IcsScheduleParser.parse(_cal('BEGIN:VEVENT\nSUMMARY:Festivo\nDTSTART;VALUE=DATE:20261012\nEND:VEVENT')),

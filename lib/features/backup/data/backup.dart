@@ -45,8 +45,8 @@ abstract final class Backup {
       if (bytes[i] != _magic[i]) return const BackupCheck.bad(BackupProblem.notADatabase);
     }
     final file = File('${tmp.path}/check-${DateTime.now().microsecondsSinceEpoch}.sqlite');
-    file.writeAsBytesSync(bytes, flush: true);
     try {
+      file.writeAsBytesSync(bytes, flush: true);
       final db = sql.sqlite3.open(file.path, mode: sql.OpenMode.readOnly);
       try {
         final tables = db
@@ -55,6 +55,9 @@ abstract final class Backup {
             .toSet();
         if (!tables.containsAll(const {'user_settings', 'subjects', 'class_sessions', 'session_instances'})) {
           return const BackupCheck.bad(BackupProblem.foreign);
+        }
+        if (db.select('PRAGMA quick_check').first.values.first != 'ok') {
+          return const BackupCheck.bad(BackupProblem.notADatabase);
         }
         final version = db.select('PRAGMA user_version').first.values.first as int;
         if (version > currentSchema) return const BackupCheck.bad(BackupProblem.tooNew);
@@ -80,11 +83,18 @@ abstract final class Backup {
   /// los archivos del journal (-wal, -shm) de la vieja. La base tiene que
   /// estar cerrada.
   static void replace(File target, Uint8List bytes) {
-    if (target.existsSync()) target.copySync('${target.path}.antes-de-restaurar');
-    for (final suffix in const ['-wal', '-shm', '-journal']) {
-      final f = File('${target.path}$suffix');
-      if (f.existsSync()) f.deleteSync();
+    final staging = target.parent.createTempSync('.catedra-restore-');
+    try {
+      final replacement = File('${staging.path}/backup.sqlite')
+        ..writeAsBytesSync(bytes, flush: true);
+      if (target.existsSync()) target.copySync('${target.path}.antes-de-restaurar');
+      for (final suffix in const ['-wal', '-shm', '-journal']) {
+        final journal = File('${target.path}$suffix');
+        if (journal.existsSync()) journal.deleteSync();
+      }
+      replacement.renameSync(target.path);
+    } finally {
+      staging.deleteSync(recursive: true);
     }
-    target.writeAsBytesSync(bytes, flush: true);
   }
 }

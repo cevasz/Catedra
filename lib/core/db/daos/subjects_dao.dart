@@ -301,7 +301,8 @@ class SubjectsDao extends DatabaseAccessor<CatedraDatabase> with _$SubjectsDaoMi
   ///
   /// Al cambiar día u hora, las instancias viejas dejan de corresponder al
   /// horario. Se borran solo las que siguen pendientes: una sesión ya marcada
-  /// es un hecho del pasado y no se reescribe porque muevas la clase.
+  /// es un hecho del pasado y no se reescribe porque muevas la clase. Tampoco
+  /// se tocan ni se inventan días anteriores a hoy.
   Future<int> saveSession({
     int? id,
     required int subjectId,
@@ -311,6 +312,17 @@ class SubjectsDao extends DatabaseAccessor<CatedraDatabase> with _$SubjectsDaoMi
     int? roomId,
   }) async {
     final semester = await ensureActiveSemester();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Una clase nueva trae su propio periodo: sin esto, las materias del
+    // semestre siguiente nacerían sin sesiones. Las demás no se alargan, para
+    // no seguir generando clases en vacaciones.
+    final period = today.add(const Duration(days: kDefaultSemesterWeeks * 7));
+    final until = id == null && period.isAfter(semester.fechaFin) ? period : semester.fechaFin;
+    if (until != semester.fechaFin) {
+      await (update(semesters)..where((t) => t.id.equals(semester.id)))
+          .write(SemestersCompanion(fechaFin: Value(until)));
+    }
 
     final sessionId = await transaction(() async {
       if (id == null) {
@@ -335,7 +347,9 @@ class SubjectsDao extends DatabaseAccessor<CatedraDatabase> with _$SubjectsDaoMi
       );
       await (delete(sessionInstances)
             ..where((t) =>
-                t.sessionId.equals(id) & t.estado.equalsValue(SessionStatus.pendiente)))
+                t.sessionId.equals(id) &
+                t.estado.equalsValue(SessionStatus.pendiente) &
+                t.fecha.isBiggerOrEqualValue(today)))
           .go();
       return id;
     });
@@ -343,8 +357,8 @@ class SubjectsDao extends DatabaseAccessor<CatedraDatabase> with _$SubjectsDaoMi
     await db.scheduleDao.materialize(
       sessionId: sessionId,
       diaSemana: diaSemana,
-      from: semester.fechaInicio,
-      to: semester.fechaFin,
+      from: today,
+      to: until,
     );
     return sessionId;
   }

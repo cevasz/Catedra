@@ -70,7 +70,16 @@ class BackupController {
       return const ImportRejected(null);
     }
     final db = _ref.read(databaseProvider);
-    final check = Backup.check(bytes, currentSchema: db.schemaVersion, tmp: await getTemporaryDirectory());
+    final BackupCheck check;
+    try {
+      check = Backup.check(
+        bytes,
+        currentSchema: db.schemaVersion,
+        tmp: await getTemporaryDirectory(),
+      );
+    } on Object {
+      return const ImportRejected(null);
+    }
     if (!check.isOk) return ImportRejected(check.problem);
     try {
       await db.close();

@@ -43,7 +43,7 @@ abstract final class IcsScheduleParser {
             ? [start.weekday]
             : [
                 for (final d in days.split(','))
-                  if (_byDay[d.replaceAll(RegExp(r'[^A-Z]'), '')] != null) _byDay[d.replaceAll(RegExp(r'[^A-Z]'), '')]!,
+                  if (_byDay[d.replaceAll(RegExp(r'[^A-Z]'), '')] case final day?) (day - 1 + e.dayShift) % 7 + 1,
               ];
         for (final day in list) {
           weekly.add(_Occurrence(title, day, from, to, e.location, e.teacher, start));
@@ -141,6 +141,10 @@ abstract final class IcsScheduleParser {
           e.teacher = m?.group(1)?.trim();
         case 'DTSTART':
           e.start = _date(value);
+          // BYDAY está en la zona del evento: si viene en UTC y la hora local
+          // cae en otro día, sus días se corren igual.
+          final written = _date(value.replaceFirst('Z', ''));
+          if (e.start != null && written != null) e.dayShift = e.start!.weekday - written.weekday;
         case 'DTEND':
           e.end = _date(value);
         case 'RRULE':
@@ -173,6 +177,7 @@ class _Event {
   DateTime? start;
   DateTime? end;
   String? rrule;
+  int dayShift = 0;
 }
 
 class _Occurrence {

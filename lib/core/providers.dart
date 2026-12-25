@@ -48,8 +48,13 @@ final settingsProvider = StreamProvider<UserSetting>(
 /// Es un provider y no `DateTime.now()` suelto para poder moverlo en tests y
 /// para que el cambio de medianoche invalide las vistas que dependen de él.
 final todayProvider = StateProvider<DateTime>((ref) {
-  final n = DateTime.now();
-  return DateTime(n.year, n.month, n.day);
+  DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+  // Con la app abierta a medianoche, el reloj de minuto corre el día.
+  ref.listen(clockProvider, (_, next) {
+    final now = next.valueOrNull;
+    if (now != null && dayOf(now) != ref.controller.state) ref.controller.state = dayOf(now);
+  });
+  return dayOf(DateTime.now());
 });
 
 /// Reloj de minuto. El anillo, el odómetro y la hora de salida se recalculan
