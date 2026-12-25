@@ -74,8 +74,12 @@ import '../../l10n/strings.g.dart';
 import '../../theme/haptics.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.g.dart';
+import 'vase/vase_sketches.dart';
 
 export '../../theme/tokens.g.dart' show MascotPose;
+export 'vase/living_vase.dart' show MascotVase, VaseBackdrop, VaseHost;
+
+part 'vase/vase_art.dart';
 
 /// Pantallas con permiso. En debug, instanciar `MascotView` desde otro sitio
 /// revienta con un mensaje claro: la regla de diseño es también de código.
@@ -600,81 +604,6 @@ class MascotStill extends StatelessWidget {
       );
 }
 
-/// Erizógenes pintado en un ánfora de figuras negras, como las musas de
-/// Hércules: una pintura de vasija que respira y cuya lámpara se mece.
-///
-/// Es fondo, no protagonista: va tenue (`vaseOpacity*`), no se toca y el
-/// lector de pantalla la ignora. Aparece solo donde el contrato lo deja
-/// (`jarrón de fondo`), detrás de un estado vacío o de la bienvenida.
-class MascotVase extends StatefulWidget {
-  const MascotVase({this.pose = MascotPose.reposo, this.width = MascotTokens.sizeVase, super.key});
-
-  final MascotPose pose;
-
-  /// El alto sale de la proporción del ánfora (3:4).
-  final double width;
-
-  @override
-  State<MascotVase> createState() => _MascotVaseState();
-}
-
-class _MascotVaseState extends State<MascotVase> with SingleTickerProviderStateMixin {
-  late final AnimationController _breathe =
-      AnimationController(vsync: this, duration: MotionDurations.mascotBreathe);
-
-  @override
-  void initState() {
-    super.initState();
-    assert(MascotTokens.allowedScreens.contains(MascotHost.vase.contractName));
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Un loop de fondo: bajo reduced-motion no existe.
-    if (MotionGuard.of(context).allowsLoops) {
-      _breathe.repeat(reverse: true);
-    } else {
-      _breathe
-        ..stop()
-        ..value = 0;
-    }
-  }
-
-  @override
-  void dispose() {
-    _breathe.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return ExcludeSemantics(
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: dark ? MascotTokens.vaseOpacityDark : MascotTokens.vaseOpacityLight,
-          child: RepaintBoundary(
-            child: SizedBox(
-              width: widget.width,
-              height: widget.width * _VasePainter.height / _VasePainter.width,
-              child: AnimatedBuilder(
-                animation: _breathe,
-                builder: (context, _) => CustomPaint(
-                  painter: _VasePainter(
-                    pose: widget.pose,
-                    idle: MotionCurves.easeInOutSine.transform(_breathe.value),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // El dibujo
 //
@@ -804,6 +733,10 @@ class _PoseSpec {
     double? droop,
     double? bristle,
     double? irregular,
+    _Lamp? lamp,
+    double? sweep,
+    bool? runs,
+    bool? smallPupils,
   }) =>
       _PoseSpec(
         cy: cy,
@@ -816,14 +749,14 @@ class _PoseSpec {
         browRight: browRight ?? this.browRight,
         gaze: gaze ?? this.gaze,
         mouth: mouth ?? this.mouth,
-        lamp: lamp,
-        sweep: sweep,
+        lamp: lamp ?? this.lamp,
+        sweep: sweep ?? this.sweep,
         droop: droop ?? this.droop,
         bristle: bristle ?? this.bristle,
         irregular: irregular ?? this.irregular,
         breathes: breathes,
-        runs: runs,
-        smallPupils: smallPupils,
+        runs: runs ?? this.runs,
+        smallPupils: smallPupils ?? this.smallPupils,
       );
 
   /// La misma pose con un gesto encima: cada mando se suma a lo que ya hay.
@@ -1091,8 +1024,9 @@ class _Palette {
     accent: ColorTokens.mascotVaseBlack,
     lampClay: ColorTokens.mascotVaseBlack,
     lampDark: ColorTokens.mascotVaseClay,
-    flame: ColorTokens.mascotVaseClay,
-    flameCore: ColorTokens.mascotVaseHighlight,
+    // La llama también es figura negra: en barro sobre barro no se veía.
+    flame: ColorTokens.mascotVaseBlack,
+    flameCore: ColorTokens.mascotVaseClay,
     glow: ColorTokens.mascotVaseClay,
     details: false,
   );
@@ -1261,9 +1195,23 @@ class _ErizogenesPainter extends CustomPainter {
     this.antic,
     this.anticT = 0,
     this.breathe = true,
+    this.spec,
+    this.lampStow = 1,
+    this.hands = const [],
   });
 
   final MascotPose pose;
+
+  /// La cara y el cuerpo exactos, en lugar de los de [pose]. Solo la figura
+  /// del ánfora lo usa: sus sketches ponen caras que no son ninguna pose.
+  final _PoseSpec? spec;
+
+  /// 1 la lámpara en la mano, 0 guardada. Para los sketches del ánfora.
+  final double lampStow;
+
+  /// Manos sueltas encima de todo (aplaudir, taparse la cara), en el lienzo
+  /// de 100×100 y con su escala: (x, y, k).
+  final List<(double, double, double)> hands;
 
   /// Si respira dentro del pintor. `MascotView` lo hace fuera, con una
   /// transformación sobre la capa ya pintada; la figura del ánfora y la
@@ -1323,8 +1271,8 @@ class _ErizogenesPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = _c;
-    var base =
-        from != null && morph < 1 ? _PoseSpec.lerp(_poses[from]!, _poses[pose]!, morph) : _poses[pose]!;
+    var base = spec ??
+        (from != null && morph < 1 ? _PoseSpec.lerp(_poses[from]!, _poses[pose]!, morph) : _poses[pose]!);
 
     // Ocurrencia: parte de la pose y vuelve a ella; en los bordes se funde
     // para que ni el principio ni el final den un salto.
@@ -1406,7 +1354,8 @@ class _ErizogenesPainter extends CustomPainter {
     }
 
     if (p.runs) {
-      _paintSpeedLines(canvas, p, c);
+      // En la cerámica no hay líneas de velocidad: la zancada basta.
+      if (!figure) _paintSpeedLines(canvas, p, c);
       canvas.translate(0, bob);
       // Al tocar el suelo se aplasta un poco: dos contactos por ciclo.
       final contact = MascotTokens.squashScale * (1 - step.abs());
@@ -1434,13 +1383,17 @@ class _ErizogenesPainter extends CustomPainter {
     if (jar != null) _paintJar(canvas, c, Offset(50, p.cy + jar));
 
     if (anticFrame == null || anticFrame.lamp >= 1) {
-      _paintLamp(canvas, p, c, small, details, hop, phase, 1);
+      if (lampStow > 0.01) _paintLamp(canvas, p, c, small, details, hop, phase, math.min(1, lampStow));
     } else if (anticFrame.lamp > 0) {
       _paintLamp(canvas, p, c, small, details, hop, phase, anticFrame.lamp);
     } else if (anticFrame.prop > 0) {
       _paintProp(canvas, p, c, antic!, anticFrame, small);
     }
-    if (pose == MascotPose.dormido) _paintZs(canvas, c);
+    if (pose == MascotPose.dormido && spec == null) _paintZs(canvas, c);
+    for (final (x, y, k) in hands) {
+      if (figure) _paintArm(canvas, p, c, Offset(x, y), k);
+      _paintHand(canvas, c, Offset(x, y), k);
+    }
 
     canvas.restore();
   }
@@ -1485,7 +1438,9 @@ class _ErizogenesPainter extends CustomPainter {
     final roots = Path();
     final mids = Path();
     final tips = Path();
-    final reach = 17 * (1 + bristle * 1.6);
+    // En la cerámica las agujas van más cortas: la silueta tiene que dejar
+    // sitio a la cara, las manos y lo que saca.
+    final reach = 17 * (1 + bristle * 1.6) * (figure ? 0.72 : 1);
     final layers = small
         ? [(MascotTokens.spikesSmall, 1.0, 3.1, 0.0)]
         : [
@@ -1833,7 +1788,7 @@ class _ErizogenesPainter extends CustomPainter {
     double stow,
   ) {
     final lamp = p.lamp;
-    final k = (small ? 1.6 : 1.35) * stow;
+    final k = (small ? 1.6 : 1.35) * stow * (figure ? 1.3 : 1);
     if (k <= 0.01) return;
     final o = Offset(
       lamp.at.dx - 8 * (1 - stow),
@@ -1855,7 +1810,7 @@ class _ErizogenesPainter extends CustomPainter {
     canvas.scale(k);
 
     const f = Offset(11.2, -1.8); // boca del pico, donde nace la llama
-    if (flame > 0) {
+    if (flame > 0 && !figure) {
       final r = 13 * flame;
       final center = f.translate(0, -3);
       canvas.drawCircle(
@@ -1931,11 +1886,29 @@ class _ErizogenesPainter extends CustomPainter {
     canvas.restore();
 
     // El pie tubular que la sostiene, por debajo.
-    if (lamp.held) _paintHand(canvas, c, o.translate(-1.5 * k, 4.3 * k), k);
+    if (lamp.held) {
+      final hand = o.translate(-1.5 * k, 4.3 * k);
+      if (figure) _paintArm(canvas, p, c, hand, k / 1.3);
+      _paintHand(canvas, c, hand, k);
+    }
   }
 
   void _paintHand(Canvas canvas, _Palette c, Offset at, double k) {
-    canvas.drawOval(Rect.fromCenter(center: at, width: 6.4 * k, height: 4.8 * k), c.paw);
+    final oval = Rect.fromCenter(center: at, width: 6.4 * k, height: 4.8 * k);
+    canvas.drawOval(oval, c.paw);
+    // En figura negra lo que se superpone se separa con una línea incisa:
+    // sin ella, una mano delante del cuerpo desaparece.
+    if (figure) canvas.drawOval(oval, _stroke(c.ink, 1));
+  }
+
+  /// En el ánfora las manos llevan brazo: un trazo negro desde el cuerpo,
+  /// que solo se ve donde sale de la silueta.
+  void _paintArm(Canvas canvas, _PoseSpec p, _Palette c, Offset hand, double k) {
+    final center = Offset(50, p.cy + 4);
+    final d = hand - center;
+    if (d.distance < _bodyRx) return;
+    final from = center + d / d.distance * (_bodyRx * 0.8);
+    canvas.drawLine(from, hand, _stroke(c.paw.color, 2.2 * k));
   }
 
   /// El objeto de la ocurrencia, en la mano.
@@ -2044,10 +2017,15 @@ class _ErizogenesPainter extends CustomPainter {
   }
 
   void _paintChicken(Canvas canvas, _Palette c) {
-    final skin = Paint()..color = ColorTokens.mascotChicken;
-    final fold = _stroke(ColorTokens.mascotChickenShade, 0.8);
-    final edge = _stroke(c.ink, 0.6);
-    final leg = _stroke(ColorTokens.mascotFlame, 1);
+    // En el ánfora el gallo es figura negra también, con las líneas incisas.
+    // En el ánfora, en «blanco añadido» (el barro claro), como la piel de las
+    // figuras femeninas: negro sobre negro no se vería delante de las púas.
+    final skinColor = figure ? ColorTokens.mascotVaseHighlight : ColorTokens.mascotChicken;
+    final shadeColor = figure ? ColorTokens.mascotVaseBlack : ColorTokens.mascotChickenShade;
+    final skin = Paint()..color = skinColor;
+    final fold = _stroke(shadeColor, 0.8);
+    final edge = _stroke(figure ? ColorTokens.mascotVaseBlack : c.ink, 0.6);
+    final leg = _stroke(figure ? ColorTokens.mascotVaseHighlight : ColorTokens.mascotFlame, 1);
     for (final sx in const [-1.6, 1.6]) {
       canvas.drawLine(Offset(sx, 4), Offset(sx * 1.4, 10), leg);
       canvas.drawLine(Offset(sx * 1.4 - 1.2, 10), Offset(sx * 1.4 + 1.2, 10), leg);
@@ -2061,7 +2039,7 @@ class _ErizogenesPainter extends CustomPainter {
         ..quadraticBezierTo(0, 3.5, 3, 1),
       fold,
     );
-    final goose = Paint()..color = ColorTokens.mascotChickenShade;
+    final goose = Paint()..color = shadeColor;
     for (var i = 0; i < 5; i++) {
       canvas.drawCircle(Offset(-3 + i * 1.5, -1.5 + (i % 2)), 0.35, goose);
     }
@@ -2069,17 +2047,17 @@ class _ErizogenesPainter extends CustomPainter {
       Path()
         ..moveTo(4.5, -3)
         ..quadraticBezierTo(7.5, -8, 6.5, -11),
-      _stroke(ColorTokens.mascotChicken, 2.4),
+      _stroke(skinColor, 2.4),
     );
     final head = Rect.fromCenter(center: const Offset(6.8, -11.8), width: 4.4, height: 4);
     canvas.drawOval(head, skin);
-    canvas.drawOval(head, _stroke(c.ink, 0.5));
+    canvas.drawOval(head, _stroke(figure ? ColorTokens.mascotVaseBlack : c.ink, 0.5));
     canvas.drawPath(
       Path()
         ..moveTo(5.6, -14)
         ..relativeQuadraticBezierTo(0.6, -1.6, 1.2, 0)
         ..relativeQuadraticBezierTo(0.6, -1.6, 1.2, 0),
-      Paint()..color = ColorTokens.mascotComb,
+      Paint()..color = figure ? ColorTokens.mascotVaseBlack : ColorTokens.mascotComb,
     );
     canvas.drawPath(
       Path()
@@ -2087,10 +2065,10 @@ class _ErizogenesPainter extends CustomPainter {
         ..relativeLineTo(2, 0.6)
         ..relativeLineTo(-2, 0.6)
         ..close(),
-      Paint()..color = ColorTokens.mascotFlame,
+      Paint()..color = figure ? ColorTokens.mascotVaseBlack : ColorTokens.mascotFlame,
     );
-    canvas.drawCircle(const Offset(7.4, -12.2), 0.45, Paint()..color = c.ink);
-    final tail = _stroke(ColorTokens.mascotChicken, 1);
+    canvas.drawCircle(const Offset(7.4, -12.2), 0.45, Paint()..color = figure ? ColorTokens.mascotVaseBlack : c.ink);
+    final tail = _stroke(skinColor, 1);
     canvas.drawLine(const Offset(-6, -1), const Offset(-8.2, -2.6), tail);
     canvas.drawLine(const Offset(-6, 0.6), const Offset(-8.4, 0.8), tail);
   }
@@ -2199,140 +2177,8 @@ class _ErizogenesPainter extends CustomPainter {
       old.beatT != beatT ||
       old.antic != antic ||
       old.anticT != anticT ||
-      old.breathe != breathe;
-}
-
-/// El ánfora de figuras negras, en un lienzo de 120×160: cuello negro con
-/// hojas, meandro en el hombro, el panel de barro donde va Erizógenes y los
-/// rayos sobre el pie.
-class _VasePainter extends CustomPainter {
-  _VasePainter({required this.pose, required this.idle});
-
-  static const double width = 120;
-  static const double height = 160;
-
-  final MascotPose pose;
-  final double idle;
-
-  static final Path _shape = Path()
-    ..moveTo(40, 6)
-    ..lineTo(80, 6)
-    ..lineTo(78, 12)
-    ..lineTo(70, 16)
-    ..lineTo(68, 34)
-    ..quadraticBezierTo(96, 44, 98, 72)
-    ..cubicTo(100, 104, 78, 132, 66, 142)
-    ..lineTo(64, 148)
-    ..lineTo(74, 156)
-    ..lineTo(46, 156)
-    ..lineTo(56, 148)
-    ..lineTo(54, 142)
-    ..cubicTo(42, 132, 20, 104, 22, 72)
-    ..quadraticBezierTo(24, 44, 52, 34)
-    ..lineTo(50, 16)
-    ..lineTo(42, 12)
-    ..close();
-
-  static final Paint _clay = Paint()..color = ColorTokens.mascotVaseClay;
-  static final Paint _black = Paint()..color = ColorTokens.mascotVaseBlack;
-  static final Paint _stroke = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeCap = StrokeCap.round
-    ..color = ColorTokens.mascotVaseBlack;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / width);
-
-    // Asas, detrás del cuerpo.
-    for (final handle in [
-      Path()
-        ..moveTo(51, 20)
-        ..cubicTo(30, 16, 20, 34, 30, 52),
-      Path()
-        ..moveTo(69, 20)
-        ..cubicTo(90, 16, 100, 34, 90, 52),
-    ]) {
-      canvas.drawPath(handle, _stroke..strokeWidth = 4.2);
-    }
-    canvas.drawPath(_shape, _clay);
-
-    canvas.save();
-    canvas.clipPath(_shape);
-    canvas.drawRect(const Rect.fromLTWH(0, 0, width, 33), _black);
-    final leaf = Paint()..color = ColorTokens.mascotVaseClay.withValues(alpha: 0.8);
-    for (var i = 0; i < 5; i++) {
-      final x = 50.0 + i * 5;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, 30)
-          ..quadraticBezierTo(x + 2.5, 20, x + 5, 30)
-          ..close(),
-        leaf,
-      );
-    }
-    // Meandro en el hombro, entre dos filetes.
-    const y = 47.0;
-    canvas.drawRect(const Rect.fromLTWH(0, y - 5.2, width, 1.2), _black);
-    canvas.drawRect(const Rect.fromLTWH(0, y + 2.2, width, 1.2), _black);
-    final key = Path();
-    for (var i = 0; i < 22; i++) {
-      final x = 4 + i * 5.2;
-      key
-        ..moveTo(x, y + 2)
-        ..lineTo(x, y - 3)
-        ..lineTo(x + 3.4, y - 3)
-        ..lineTo(x + 3.4, y)
-        ..lineTo(x + 1.7, y);
-    }
-    canvas.drawPath(key, _stroke..strokeWidth = 0.9);
-    // Franja negra con rayos sobre el pie.
-    canvas.drawRect(const Rect.fromLTWH(0, 122, width, 40), _black);
-    canvas.drawRect(const Rect.fromLTWH(0, 118, width, 1.2), _black);
-    final ray = Paint()..color = ColorTokens.mascotVaseClay.withValues(alpha: 0.85);
-    for (var i = 0; i < 9; i++) {
-      final x = 38 + i * 5.4;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, 146)
-          ..lineTo(x + 2.7, 126)
-          ..lineTo(x + 5.4, 146)
-          ..close(),
-        ray,
-      );
-    }
-    canvas.restore();
-
-    // La figura, pintada en el panel, sobre una línea de suelo.
-    canvas.save();
-    canvas.translate(33, 58);
-    canvas.scale(0.54);
-    _ErizogenesPainter(
-      pose: pose,
-      dark: false,
-      idle: idle,
-      aux: 0,
-      blink: 0,
-      figure: true,
-    ).paint(canvas, const Size(100, 100));
-    canvas.restore();
-    canvas.drawLine(const Offset(30, 114), const Offset(90, 114), _stroke..strokeWidth = 1.2);
-
-    // El brillo del barro cocido.
-    canvas.drawPath(
-      Path()
-        ..moveTo(30, 70)
-        ..quadraticBezierTo(30, 96, 42, 116),
-      _stroke
-        ..color = ColorTokens.mascotVaseHighlight.withValues(alpha: 0.35)
-        ..strokeWidth = 2,
-    );
-    _stroke.color = ColorTokens.mascotVaseBlack;
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_VasePainter old) => old.pose != pose || old.idle != idle;
+      old.breathe != breathe ||
+      old.spec != spec ||
+      old.lampStow != lampStow ||
+      old.hands != hands;
 }

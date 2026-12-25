@@ -15,6 +15,7 @@ import '../../../theme/transitions.dart';
 import '../../import/presentation/import_pdf_screen.dart';
 import '../../mascot/mascot_error.dart';
 import '../../mascot/mascot_loader.dart';
+import '../../mascot/mascot_view.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../subject_detail/presentation/subject_detail_screen.dart';
 import '../application/subjects_providers.dart';
@@ -105,12 +106,18 @@ class _ListScaffold extends ConsumerWidget {
               icon: const Icon(Icons.add),
               label: const Text(SSubjects.addSubject),
             ),
-      body: subjects.when(
-        loading: () => const MascotLoader(),
-        error: (e, _) => MascotError(error: e, onRetry: () => ref.invalidate(subjectsOverviewProvider)),
-        data: (list) => list.isEmpty
-            ? const _Empty()
-            : _List(subjects: list, selectedId: selectedId),
+      // El ánfora viva, discreta y por encima del botón de añadir (§54).
+      // Nunca junto a una materia perdida: ahí una figura burlona es burla.
+      body: VaseBackdrop(
+        host: VaseHost.subjects,
+        enabled: !(subjects.valueOrNull?.any((c) => c.tally.isLost) ?? false),
+        child: subjects.when(
+          loading: () => const MascotLoader(),
+          error: (e, _) => MascotError(error: e, onRetry: () => ref.invalidate(subjectsOverviewProvider)),
+          data: (list) => list.isEmpty
+              ? const _Empty()
+              : _List(subjects: list, selectedId: selectedId),
+        ),
       ),
     );
   }
