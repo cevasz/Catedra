@@ -10,6 +10,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Avisos de la víspera de una evaluación. El Reloj no sirve para esto: sus
@@ -22,22 +24,42 @@ import androidx.core.app.NotificationManagerCompat
 object EvalReminders {
     private const val PREFS = "catedra_reminders"
     private const val IDS = "ids"
+    private const val PLAN = "plan"
     const val CHANNEL = "catedra_evaluations"
 
     fun schedule(context: Context, channelName: String, items: List<Map<String, Any>>) {
+        val plan = JSONObject()
+            .put("channel", channelName)
+            .put("items", JSONArray(items.map { JSONObject(it) }))
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PLAN, plan.toString()).apply()
+        arm(context, plan)
+    }
+
+    /** Android borra las alarmas al reiniciar o actualizar: se vuelven a armar las guardadas. */
+    fun rearm(context: Context) {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PLAN, null) ?: return
+        arm(context, JSONObject(raw))
+    }
+
+    private fun arm(context: Context, plan: JSONObject) {
+        val channelName = plan.getString("channel")
+        val items = plan.getJSONArray("items")
+        val now = System.currentTimeMillis()
         val am = context.getSystemService(AlarmManager::class.java)
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs.getStringSet(IDS, emptySet())!!.forEach { id ->
             pending(context, id.toInt(), null)?.let { am.cancel(it) }
         }
         val ids = mutableSetOf<String>()
-        for (item in items) {
-            val id = (item["id"] as Number).toInt()
-            val at = (item["at"] as Number).toLong()
+        for (i in 0 until items.length()) {
+            val item = items.getJSONObject(i)
+            val at = item.getLong("at")
+            if (at <= now) continue
+            val id = item.getInt("id")
             val intent = Intent(context, EvalReminderReceiver::class.java)
                 .putExtra("id", id)
-                .putExtra("title", item["title"] as String)
-                .putExtra("body", item["body"] as String)
+                .putExtra("title", item.getString("title"))
+                .putExtra("body", item.getString("body"))
                 .putExtra("channel", channelName)
             // Inexacta a propósito: un aviso de víspera no necesita el
             // permiso de alarmas exactas, y unos minutos de más no importan.

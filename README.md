@@ -10,8 +10,10 @@ Hoy funciona: bienvenida e importación del horario desde PDF (parser local y,
 con clave, Claude); Hoy con cuenta atrás, cancelaciones con deshacer y huecos
 entre clases; horario semanal navegable; materias con notas, asistencia y
 calculadora inversa; ajustes de buffer, transporte, límite de faltas y tema;
-tablet con riel y dos paneles. Pendiente: ubicación (Fase 4), widgets (Fase 5),
-sync (Fase 6).
+tablet con riel y dos paneles; aviso de salida según la ubicación y el tiempo que
+de verdad tardas; widgets de pantalla de inicio, copias de seguridad y calendarios
+`.ics`. Pendiente: sincronización entre dispositivos (Fase 6).
+Detalle en [`ESTADO.md`](ESTADO.md).
 
 Flutter · Riverpod · Drift · offline primero.
 
@@ -21,14 +23,14 @@ Flutter · Riverpod · Drift · offline primero.
 flutter pub get
 dart run tool/gen_tokens.dart      # genera el tema y el microcopy desde el contrato
 dart run build_runner build --delete-conflicting-outputs   # Drift
-flutter run
+flutter run --flavor dev           # «dev» convive con la versión publicada; «prod» es la real
 ```
 
 Los tres archivos generados están en `.gitignore` a propósito: se regeneran, no
 se versionan.
 
 ```bash
-flutter test        # la lógica de negocio, sin Flutter de por medio
+flutter test        # incluye la lógica de negocio, sin Flutter de por medio
 ```
 
 ## Dónde está qué
@@ -41,12 +43,12 @@ flutter test        # la lógica de negocio, sin Flutter de por medio
 | `ARCHITECTURE.md` | Cómo está organizado y por qué |
 | `lib/domain/` | Lógica de negocio en Dart puro, con tests |
 
-## Claves de API
+## Clave de API (opcional)
 
 Solo por `--dart-define`. Nunca en el repo.
 
 ```bash
-flutter run --dart-define=ANTHROPIC_API_KEY=... --dart-define=GOOGLE_MAPS_API_KEY=...
+flutter run --flavor dev --dart-define=ANTHROPIC_API_KEY=...
 ```
 
 Sin `ANTHROPIC_API_KEY` la app funciona igual: el importador de PDF usa solo el

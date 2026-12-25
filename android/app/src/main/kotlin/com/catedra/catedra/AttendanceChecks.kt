@@ -230,9 +230,10 @@ class AttendanceUndoReceiver : BroadcastReceiver() {
     }
 }
 
-/** Tras reiniciar o actualizar la app, las comprobaciones de hoy vuelven a quedar armadas. */
+/** Tras reiniciar o actualizar la app, las comprobaciones y los avisos vuelven a quedar armados. */
 class AttendanceBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         AttendanceChecks.rearm(context)
+        EvalReminders.rearm(context)
     }
 }
