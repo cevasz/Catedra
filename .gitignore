@@ -31,3 +31,10 @@ android/app/release/
 
 # graphify
 graphify-out/.graphify_*
+
+# Documentos personales, copias de seguridad y salidas locales
+/*.pdf
+*.catedra
+graphify-out/
+.claude/
+**/failures/

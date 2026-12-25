@@ -40,7 +40,6 @@ flutter test        # la lógica de negocio, sin Flutter de por medio
 | `DESIGN_DECISIONS.md` | Cada desviación del prototipo, con su razón |
 | `ARCHITECTURE.md` | Cómo está organizado y por qué |
 | `lib/domain/` | Lógica de negocio en Dart puro, con tests |
-| `graphify-out/graph.html` | Grafo navegable del proyecto |
 
 ## Claves de API
 

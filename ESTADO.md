@@ -137,7 +137,7 @@ esquema de base v6.
 - «Lo próximo» solo mira sesiones ya materializadas (16 semanas desde el alta de la clase).
 - Los formularios abren a pantalla completa también en tablet; podrían ser diálogos.
 - Sin tests de widget para las pantallas completas: se prueba el dominio, los providers de Hoy, la mascota y el tachado.
-- `pacr42 (1) (3)-1.pdf` está versionado y lleva nombre y cédula del estudiante. El fixture de test sí está anonimizado.
+- El PDF de horario usado al principio salió del repositorio por llevar datos personales. El fixture de test está anonimizado.
 - Si un PDF de otro formato vuelve a importar solo unas materias, conviene guardar sus líneas como fixture: con el PDF de la Santo Tomás el parser saca las 7.
 
 ## Siguiente paso recomendado
