@@ -3,6 +3,7 @@ import 'package:catedra/theme/app_theme.dart';
 import 'package:catedra/theme/tokens.g.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Cada pose tiene su propio micro-movimiento y su propio camino en el
@@ -101,20 +102,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('el ánfora pinta la figura y bajo reduced-motion no anima', (tester) async {
+  testWidgets('el ánfora quieta no anima nada, con o sin reduced-motion', (tester) async {
+    // Sin respiración continua (§54): quieta es pintura y no pide fotogramas.
     for (final reduced in [false, true]) {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark(),
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduced),
-            child: const Center(child: MascotVase(pose: MascotPose.dormido)),
+        ProviderScope(
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: const Center(child: MascotVase(pose: MascotPose.dormido)),
+            ),
           ),
         ),
       );
       await tester.pump(MotionDurations.mascotBreathe);
       expect(tester.takeException(), isNull);
-      expect(tester.binding.hasScheduledFrame, !reduced ? isTrue : isFalse);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     }
   });
 

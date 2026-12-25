@@ -50,7 +50,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: state.when(
+        // Detrás de todo, siempre, el ánfora viva (§54): abajo a la derecha y
+        // medio fuera de la pantalla, donde menos compite con las cards. En
+        // el día vacío su figura también duerme.
+        child: VaseBackdrop(
+          host: VaseHost.today,
+          pose: state.valueOrNull?.isEmpty ?? false ? MascotPose.dormido : MascotPose.reposo,
+          child: state.when(
           loading: () => Padding(
             padding: EdgeInsets.symmetric(horizontal: SpaceTokens.screenMargin),
             child: Column(
@@ -191,6 +197,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               ),
             );
           },
+          ),
         ),
       ),
     );
@@ -623,12 +630,10 @@ class _EmptyDay extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final upcoming = ref.watch(nextAfterTodayProvider).valueOrNull;
 
+    // El ánfora ya no va aquí: la pone la pantalla entera, detrás de todo.
     return Stack(
       alignment: Alignment.topCenter,
       children: [
-        // Detrás, su retrato en un ánfora, también dormido: el día vacío
-        // tiene algo de museo.
-        const MascotVase(pose: MascotPose.dormido),
         Padding(
           padding: EdgeInsets.symmetric(vertical: SpaceTokens.xxxl),
           child: Column(

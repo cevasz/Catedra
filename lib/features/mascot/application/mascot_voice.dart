@@ -7,6 +7,7 @@ import '../../../domain/attendance/attendance.dart';
 import '../../../l10n/strings.g.dart';
 import '../../../theme/tokens.g.dart';
 import '../mascot_view.dart';
+import '../vase/vase_stage.dart';
 import 'mascot_tips.dart';
 
 /// Qué acaba de pasar en la app, para que Erizógenes lo comente.
@@ -107,21 +108,31 @@ const Duration kMascotLineDuration = MotionDurations.mascotLine;
 /// Cualquier pantalla puede pedirle que reaccione con [MascotCornerController.react];
 /// la frase se va sola a los pocos segundos.
 final mascotCornerProvider = StateNotifierProvider<MascotCornerController, MascotLine?>(
-  (ref) => MascotCornerController(anticSource: () => ref.read(mascotAnticProvider)),
+  (ref) => MascotCornerController(
+    anticSource: () => ref.read(mascotAnticProvider),
+    // La figura del ánfora también se entera, y a veces contesta con un
+    // gesto propio (§54).
+    onReact: (r) => ref.read(vaseStageProvider.notifier).react(r),
+  ),
 );
 
 class MascotCornerController extends StateNotifier<MascotLine?> {
   /// [anticSource] elige la ocurrencia según el contexto. Sin ella (en los
   /// tests, por ejemplo) no hay ocurrencias por silencio.
-  MascotCornerController({VariantPicker? picker, MascotAntic Function()? anticSource})
-      : _picker = picker ?? VariantPicker(),
+  MascotCornerController({
+    VariantPicker? picker,
+    MascotAntic Function()? anticSource,
+    void Function(MascotReaction reaction)? onReact,
+  })  : _picker = picker ?? VariantPicker(),
         _anticSource = anticSource,
+        _onReact = onReact,
         super(null) {
     _armIdle();
   }
 
   final VariantPicker _picker;
   final MascotAntic Function()? _anticSource;
+  final void Function(MascotReaction reaction)? _onReact;
   Timer? _hide;
   Timer? _idle;
   int _serial = 0;
@@ -145,7 +156,9 @@ class MascotCornerController extends StateNotifier<MascotLine?> {
       say(_picker.pick(antic.lines), MascotPose.reposo, antic: antic);
 
   void react(MascotReaction? reaction) {
-    if (reaction != null) say(_picker.pick(reaction.lines), reaction.pose, beat: reaction.beat);
+    if (reaction == null) return;
+    say(_picker.pick(reaction.lines), reaction.pose, beat: reaction.beat);
+    _onReact?.call(reaction);
   }
 
   /// Una frase suelta, sin dato detrás: una sentencia o una queja por el

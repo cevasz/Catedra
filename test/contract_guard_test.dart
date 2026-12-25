@@ -33,6 +33,10 @@ const _exemptions = <String, String>{
   // son la ilustración misma, y no hay token que las pueda nombrar.
   'lib/features/mascot/mascot_view.dart':
       'CustomPainter: geometría de la ilustración, no medidas de UI',
+  // El ánfora viva (§54): la vasija y los guiones de sus sketches son dibujo;
+  // sus tiempos, opacidades y probabilidad sí van en el contrato.
+  'lib/features/mascot/vase/vase_art.dart':
+      'CustomPainter: geometría y coreografía de la ilustración',
   // Habla con la API por HTTP. Su única duración es el tiempo de espera de
   // red, que no es movimiento y no tiene por qué estar en el contrato visual.
   'lib/features/import/data/claude_schedule_parser.dart':

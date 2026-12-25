@@ -16,13 +16,14 @@ import '../../../theme/strike_through.dart';
 import '../../../theme/tokens.g.dart';
 import '../../mascot/mascot_error.dart';
 import '../../mascot/mascot_loader.dart';
+import '../../mascot/mascot_view.dart';
 import '../application/week_providers.dart';
 import 'widgets/subject_sheet.dart';
 
 /// Horario semanal con scroll horizontal. Cada bloque es el origen de un hero
 /// hacia el detalle de materia.
 ///
-/// Sin mascota: «horario semanal» está en la lista de pantallas prohibidas.
+/// La mascota no aparece en persona; solo el ánfora de fondo, discreta.
 class WeekScreen extends ConsumerWidget {
   const WeekScreen({super.key});
 
@@ -35,7 +36,10 @@ class WeekScreen extends ConsumerWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: week.when(
+        // El ánfora viva, pequeña y más tenue: aquí manda el horario (§54).
+        child: VaseBackdrop(
+          host: VaseHost.week,
+          child: week.when(
           loading: () => const MascotLoader(),
           error: (e, _) => MascotError(error: e, onRetry: () => ref.invalidate(weekProvider)),
           data: (byDay) => LayoutBuilder(builder: (context, constraints) {
@@ -82,6 +86,7 @@ class WeekScreen extends ConsumerWidget {
               ],
             );
           }),
+          ),
         ),
       ),
     );
