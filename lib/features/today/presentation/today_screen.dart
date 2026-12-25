@@ -475,7 +475,11 @@ class _NextClassCard extends ConsumerWidget {
 
   static String _roomLine(String? code, int startMinutes) {
     final hora = MinutesOfDay(startMinutes).hhmm;
-    return code == null ? hora : SToday.roomLine(code: code, hora: hora);
+    if (code == null) return hora;
+    // Los calendarios suelen traer ya «Salón 147»: no se antepone otra vez.
+    return RegExp('^(sal[oó]n|aula|lab)', caseSensitive: false).hasMatch(code)
+        ? '$code · $hora'
+        : SToday.roomLine(code: code, hora: hora);
   }
 
   /// Cómo llegas y a qué hora. Saliendo a tiempo: «35 min en bus · llegas

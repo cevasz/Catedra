@@ -26,6 +26,8 @@ void showUpdateBanner(BuildContext context, WidgetRef ref, UpdateManifest update
       actions: [
         TextButton(onPressed: close, child: const Text(SUpdates.later)),
         FilledButton(
+          // El tema los estira a todo el ancho; aquí va junto a «Luego».
+          style: FilledButton.styleFrom(minimumSize: const Size(0, ComponentTokens.buttonMinTouchTarget)),
           onPressed: () {
             close();
             openUpdateSheet(context, update);
