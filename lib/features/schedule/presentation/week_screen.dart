@@ -117,11 +117,16 @@ class _Header extends ConsumerWidget {
               GestureDetector(
                 onTap: isThisWeek ? null : () => anchor.state = today,
                 child: Text(
-                  SWeek.range(
-                    desde: fmt.format(monday).replaceAll('.', ''),
-                    hasta: fmt.format(sunday).replaceAll('.', ''),
-                    n: total,
-                  ),
+                  total == 1
+                      ? SWeek.rangeOne(
+                          desde: fmt.format(monday).replaceAll('.', ''),
+                          hasta: fmt.format(sunday).replaceAll('.', ''),
+                        )
+                      : SWeek.range(
+                          desde: fmt.format(monday).replaceAll('.', ''),
+                          hasta: fmt.format(sunday).replaceAll('.', ''),
+                          n: total,
+                        ),
                   style: context.type(
                     TypeTokens.bodyM,
                     color: isThisWeek
