@@ -63,17 +63,18 @@
   .qr .code { background: #fff; padding: 8px; border-radius: 10px; line-height: 0; flex: none; }
   .qr .code svg { width: 112px; height: 112px; }
   @media (hover: hover) and (pointer: fine) { .qr { display: flex; } }
-  .lock { display: grid; gap: 8px; }
+  .lock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .lock[hidden] { display: none; }
   .lock label { font-size: 15px; color: var(--ink-2); }
-  .lock-row { display: flex; gap: 8px; }
+  .lock-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .lock input {
-    flex: 1; min-width: 0; min-height: 52px; padding: 0 16px; border-radius: 14px;
+    flex: 1 1 130px; width: 0; min-width: 0; min-height: 52px; padding: 0 16px; border-radius: 14px;
     border: 1px solid var(--line); background: var(--paper); color: var(--ink);
     font: 500 20px "IBM Plex Mono", monospace; letter-spacing: .2em;
   }
   .lock input:focus { outline: 2px solid var(--ciruela); outline-offset: 1px; }
-  .lock .btn { border: 0; cursor: pointer; font-family: inherit; }
+  .lock input::placeholder { letter-spacing: normal; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 17px; }
+  .lock .btn { flex: 1 0 auto; border: 0; cursor: pointer; font-family: inherit; }
   .lock.bad input { border-color: #B05B3E; }
   .unlocked { display: flex; flex-direction: column; gap: 16px; }
   .unlocked[hidden] { display: none; }
