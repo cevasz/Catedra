@@ -172,6 +172,17 @@ void main() {
       expect(r.isPossible, isTrue);
     });
 
+    test('igualar la mejor nota no es exigente aunque el cálculo dé 3,0000000000000004', () {
+      const list = [
+        Evaluation(id: 'a', name: 'Parcial 1', weight: 0.3, score: 3.0),
+        Evaluation(id: 'b', name: 'Parcial 2', weight: 0.3, score: 3.0),
+        Evaluation(id: 'c', name: 'Final', weight: 0.4),
+      ];
+      final r = TargetCalculator.required(evaluations: list, target: 3.0);
+      expect(r.verdict, TargetVerdict.reachable);
+      expect(TargetCalculator.isWithinPastPerformance(evaluations: list, needed: r.needed), isTrue);
+    });
+
     test('pasarse de 5,0 es imposible, y se dice con el número real', () {
       // (3,5 − 1,26) / 0,40 = 5,6: ninguna nota de la escala lo alcanza.
       final r = TargetCalculator.required(evaluations: _fisicaII, target: 3.5);

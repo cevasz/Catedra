@@ -8,6 +8,10 @@ library;
 const double kMinGrade = 0.0;
 const double kMaxGrade = 5.0;
 
+/// 3,0 calculado puede salir 3,0000000000000004: sin margen, igualar tu mejor
+/// nota contaba como superarla.
+const double _kMargen = 1e-9;
+
 /// Una evaluación con su peso. `score` en null significa «todavía sin calificar»,
 /// que es el estado normal de media materia, no un error.
 class Evaluation {
@@ -189,7 +193,7 @@ abstract final class TargetCalculator {
   }) {
     final best = bestScore(evaluations);
     if (best == null) return false;
-    return needed <= best;
+    return needed <= best + _kMargen;
   }
 
   /// La mejor nota obtenida hasta ahora, o `null` si no hay nada calificado.
@@ -206,9 +210,9 @@ abstract final class TargetCalculator {
   /// exigente: afirmarlo sería inventar un juicio sobre alguien de quien
   /// todavía no se sabe nada.
   static TargetVerdict _verdictFor(List<Evaluation> evaluations, double needed) {
-    if (needed > kMaxGrade) return TargetVerdict.impossible;
+    if (needed > kMaxGrade + _kMargen) return TargetVerdict.impossible;
     final best = bestScore(evaluations);
-    if (best != null && needed > best) return TargetVerdict.demanding;
+    if (best != null && needed > best + _kMargen) return TargetVerdict.demanding;
     return TargetVerdict.reachable;
   }
 
